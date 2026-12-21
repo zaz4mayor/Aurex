@@ -1,4 +1,4 @@
-# Aurex Mobile
+﻿# Aurex Mobile
 
 A standalone installable Progressive Web App (PWA) version of Aurex. The website project is in a separate folder.
 
@@ -37,4 +37,3 @@ npm run build
 ```
 
 Created by zaz4mayor and ChatGPT.
-

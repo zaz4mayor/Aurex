@@ -13,7 +13,11 @@ Open http://127.0.0.1:4174. Localhost and loopback are secure contexts for servi
 
 ## Install on Android
 
-Host the contents of `dist` at the root of an HTTPS site. Open that address in Chrome on Android and choose **Install app** or **Add to Home screen**. Aurex also offers an install button in Settings where the browser supports it.
+Host the contents of `dist` on an HTTPS site. Open that address in Chrome on Android and choose **Install app** or **Add to Home screen**. Aurex also offers an install button in Settings where the browser supports it.
+
+## GitHub Pages
+
+In the repository settings, open **Pages** and set the deployment source to **GitHub Actions**. The included workflow builds, tests, and deploys Aurex when changes are pushed to `main`. You can also run it from the Actions tab.
 
 A phone cannot reach this computer's loopback address. A plain HTTP LAN address generally cannot register a service worker. Use an HTTPS host for the full installable experience.
 

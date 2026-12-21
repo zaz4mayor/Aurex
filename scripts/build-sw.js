@@ -18,9 +18,10 @@ for (const file of files.sort()) {
   hash.update(await readFile(file));
 }
 const version=hash.digest('hex').slice(0,12);
-const urls=files.map(file=>'/'+relative(root,file).split(sep).join('/'));
+const urls=files.map(file=>relative(root,file).split(sep).join('/'));
 const worker=`const CACHE = 'aurex-static-${version}';
-const FILES = ${JSON.stringify(urls)};
+const SCOPE = self.registration.scope;
+const FILES = ${JSON.stringify(urls)}.map(path => new URL(path,SCOPE).href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -34,8 +35,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/index.html')));
-  } else if (FILES.includes(url.pathname)) {
+    event.respondWith(fetch(request).catch(() => caches.match(new URL('index.html',SCOPE).href)));
+  } else if (FILES.includes(url.href)) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
   }
 });

@@ -18,25 +18,16 @@ Aurex helps you track balances, spending, daily budgets and savings in Indonesia
 - **Offline access** — Install the PWA on supported devices after an initial online visit.
 - **Backups** — Export and restore your ledger as JSON.
 
-**Aurex never connected directly to your e-wallet**
-
 ## Install on Android
 
 Open [Aurex](https://zaz4mayor.github.io/Aurex/) in Chrome and choose **Install app** or **Add to Home screen**. You can also use the install button in Settings when your browser supports it.
-
-## GitHub Pages
-
-The workflow in `.github/workflows/pages.yml` runs tests, builds Aurex and deploys it when changes are pushed to `main`.
-
-1. Open the repository's **Settings → Pages**.
-2. Set **Source** to **GitHub Actions**.
-3. Push changes to `main`, or run **Deploy Aurex to GitHub Pages** from the Actions tab.
 
 ## Privacy and wallet connections
 
 Your ledger is stored locally in your browser using IndexedDB. Different browsers and devices keep separate copies. Use **Settings → Export backup** and **Import backup** to move your data or keep a copy.
 
-Aurex tracks wallet activity manually. It does not sign in to GoPay, ShopeePay or OVO, read their balances automatically, or move real money. Never enter a wallet PIN, password or OTP into Aurex.
+**Aurex tracks wallet activity manually. It does not sign in to your e-wallet and banking account, read their balances automatically, or move real money.** 
+Never enter a wallet PIN, password or OTP into Aurex.
 
 ## Technology
 
@@ -48,4 +39,4 @@ Aurex tracks wallet activity manually. It does not sign in to GoPay, ShopeePay o
 
 ## Credits
 
-Created by **zaz4mayor** and **ChatGPT**.
+Created by **zaz4mayor**.

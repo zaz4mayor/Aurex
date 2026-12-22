@@ -376,6 +376,25 @@ input, select {
   .wallet-switcher .balance-tabs { grid-column: 1; }
 }
 
+.bell-wrap { position: relative; display: inline-flex; }
+.bell-wrap i {
+  position: absolute; top: -7px; right: -9px; min-width: 16px; height: 16px;
+  padding: 0 3px; border-radius: 20px; background: #b83e3e; color: white;
+  font-size: 10px; line-height: 16px; font-style: normal; text-align: center;
+}
+.alert-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px; margin-top: 8px; border: 1px solid var(--line);
+  border-left: 4px solid #6788c4; border-radius: 10px;
+}
+.alert-row.warning { border-left-color: #d69c19; }
+.alert-row.danger { border-left-color: #c54142; }
+.alert-row.success { border-left-color: #269574; }
+.alert-row b, .alert-row span { display: block; }
+.alert-row span { color: var(--muted-text); font-size: 12px; margin-top: 4px; }
+.modal .check-setting { display: flex; align-items: center; gap: 8px; }
+.modal .check-setting input { width: auto; }
+
 .reset-btn {
   display: inline-flex; align-items: center; justify-content: center; padding: 10px 15px;
   border: 1px solid #bd4545; border-radius: 10px; background: #b63434; color: #fff;

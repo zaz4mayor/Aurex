@@ -8,9 +8,10 @@ import { savingsPlans, reservedTotal } from './savings.js';
 import { walletSummary, balanceForecast } from './forecast.js';
 import { walletColor, walletInk } from './wallet-colors.js';
 import { walletLaunch } from './wallet-links.js';
+import { buildAlerts } from './alerts.js';
 
 export const categories = ['Food','Transport','Shopping','Education','Bills','Entertainment','Health','Allowance','Salary','Gift','Transfer fees','Other'];
-export const pages = ['Overview','Wallets','Transactions','Savings goals','Budgets','Insights','Settings'];
+export const pages = ['Overview','Wallets','Transactions','Savings goals','Budgets','Insights','Settings','Alerts'];
 export const icons = ['⌂','▣','⇄','◎','◫','▥','⚙'];
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = n => new Intl.NumberFormat('id-ID', {style:'currency', currency:'IDR', maximumFractionDigits:0}).format(Number(n) || 0);
@@ -169,7 +170,9 @@ function renderWallets(d,state) {
       '<h2>'+e(w.name)+'</h2><small>Wallet balance</small><strong>'+m(s.balance)+'</strong>'+
       '<div class="wallet-metrics"><div><span>Saved in wallet</span><b>'+m(s.saved)+'</b></div>'+
       '<div><span>Planned savings</span><b>'+m(s.planned)+'</b></div></div>'+
-      '<div class="wallet-spendable"><span>Spendable</span><b>'+m(s.spendable)+'</b></div>'+launchLink(w)+'</article>';
+      '<div class="wallet-spendable"><span>Spendable</span><b>'+m(s.spendable)+'</b></div>'+
+      '<div class="goal-actions">'+button('Sync balance','sync-wallet',w.id)+launchLink(w)+'</div>'+
+      (w.adjustments?.length?'<small>Last sync · '+e(new Date(w.adjustments.at(-1).date).toLocaleString())+'</small>':'')+'</article>';
   }).join('');
   const days=state.forecastDays==='30'?30:7;
   const wallet=d.wallets.some(w=>String(w.id)===state.forecastWallet)?state.forecastWallet:'all';
@@ -207,13 +210,25 @@ function balancePanel(d,state,total,available) {
     button('Transfer money','new-transfer','','balance-link')+(selected?launchLink(selected):'')+'</div></div>'+
     '<div class="balance-foot"><span>Available to spend</span><b>'+m(spendable)+'</b></div></section>';
 }
+export function currentAlerts(d) {
+  return buildAlerts(d,today(),money,d.alertPreferences);
+}
+function alertList(alerts, read, compact=false) {
+  const rows=compact?alerts.slice(0,3):alerts;
+  return rows.map(a=>'<div class="alert-row '+a.tone+'"><div><b>'+e(a.title)+'</b><span>'+e(a.detail)+
+    '</span></div>'+button(read.includes(a.id)?'Open':'View','open-alert',e(a.id),'outline-btn')+'</div>').join('') ||
+    empty('No active alerts. Your dashboard will update as your ledger changes.');
+}
 export function renderPage(d, state) {
   const total=sum(d.wallets,'balance'), saved=d.goals.reduce((s,g)=>s+goalSaved(g,d.allocations),0);
   const available=total-saved-reservedTotal(d.allocations);
   const month=statsFor(d.transactions.filter(t=>t.date.slice(0,7)===monthNow()));
   if(state.page==='Overview') {
     const days=Array.from({length:7},(_,i)=>{const date=new Date();date.setDate(date.getDate()-6+i);return {key:today(date),label:date.toLocaleDateString('en',{weekday:'short'})};});
+    const alerts=currentAlerts(d);
     return balancePanel(d,state,total,available)+
+      (alerts.length?'<section class="panel">'+head('SMART ALERTS','Things to check',button('Alert inbox','page-Alerts','','text-btn'))+
+        alertList(alerts,d.alertRead || [],true)+'</section>':'')+
       '<div class="section-label">This month</div><section class="stats-grid">'+
       stat('Income',month.income,'mint')+stat('Spending',month.spending,'peach')+stat('Set aside',saved,'sand')+'</section>'+
       '<section class="middle-grid"><article class="panel">'+head('THE FLOW','Money in & out')+
@@ -224,6 +239,12 @@ export function renderPage(d, state) {
       (d.transactions.slice(0,5).map(t=>entryRow(t,d,false)).join('')||empty('Add your first entry.'))+'</section>';
   }
   if(state.page==='Wallets') return renderWallets(d,state);
+  if(state.page==='Alerts') {
+    const alerts=currentAlerts(d), read=d.alertRead || [];
+    return '<section class="panel">'+head('SMART ALERTS','Alert inbox',button('Mark all read','read-alerts'))+
+      '<p class="budget-description">Alerts update from your local ledger. Manage preferences in Settings.</p>'+
+      alertList(alerts,read)+'</section>';
+  }
   if(state.page==='Transactions') {
     const f=state.filters;
     return '<section class="panel">'+head('YOUR RECORDS','Transaction history',button('Export CSV','csv','','outline-btn'))+
@@ -251,6 +272,7 @@ export function renderPage(d, state) {
       '<div class="insight-summary"><div><span>Money left this month</span><b>'+m(stats.net)+'</b></div><div><span>Transactions</span><b>'+rows.length+'</b></div><div><span>Largest expense</span><b>'+m(Math.max(0,...expenses.map(t=>Number(t.amount))))+'</b></div></div></section>';
   }
   return '<section class="panel settings-panel">'+head('YOUR PREFERENCES','Settings')+
+    '<div class="setting-row"><div><b>Smart alerts</b><span>Choose alert types and the low balance threshold.</span></div>'+button('Configure','alert-settings')+'</div>'+
     '<div class="setting-row"><div><b>Appearance</b><span>Switch between light and dark mode.</span></div>'+button(state.dark?'Dark mode · Change':'Light mode · Change','theme')+'</div>'+
     '<div class="setting-row"><div><b>Backup your ledger</b><span>Save a JSON copy of your data.</span></div>'+button('Export backup','backup')+'</div>'+
     '<div class="setting-row"><div><b>Restore from backup</b><span>Import a previous JSON backup.</span></div><label class="outline-btn">Import backup<input id="import-file" type="file" accept=".json,application/json" hidden></label></div>'+

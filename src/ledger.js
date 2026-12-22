@@ -1,6 +1,7 @@
 ﻿import { db, recalculateWallet } from './db.js';
 
 import { walletChange } from './balances.js';
+import { adjustmentTotal, makeAdjustment } from './wallet-sync.js';
 import { allocationTotal, goalSaved, walletAvailable, goalWalletId, goalBreakdown, reservedTotal } from './savings.js';
 export { allocationTotal, goalSaved, walletAvailable } from './savings.js';
 
@@ -11,8 +12,28 @@ export function readLedger() {
     transactions: (await db.transactions.toArray()).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
     goals: await db.goals.toArray(),
     allocations: await db.allocations.toArray(),
-    budgets: await db.budgets.toArray()
+    budgets: await db.budgets.toArray(),
+    alertPreferences: (await db.settings.get('alertPreferences'))?.value,
+    alertRead: (await db.settings.get('alertRead'))?.value || []
   }));
+}
+
+export async function syncWallet(id, actual) {
+  return db.transaction('rw', db.wallets, db.transactions, async () => {
+    await recalculateWallet(id);
+    const wallet = await db.wallets.get(id);
+    if (!wallet) throw Error('Wallet not found.');
+    const adjustment = makeAdjustment(wallet, actual);
+    await db.wallets.update(id, {
+      balance: actual,
+      adjustments: [...(wallet.adjustments || []), adjustment]
+    });
+    return adjustment;
+  });
+}
+
+export function saveAlertSetting(key, value) {
+  return db.settings.put({ key, value });
 }
 
 export async function saveRecord(kind, values, id) {
@@ -210,10 +231,12 @@ export async function restore(data) {
   // Validate references before replacing anything. Older backups may lack opening balances.
   const wallets = data.wallets.map(w => {
     const net = data.transactions.reduce((s, t) => s + walletChange(t, w.id), 0);
-    return { ...w, openingBalance: Number(w.openingBalance ?? (Number(w.balance || 0) - net)) };
+    return { ...w, openingBalance: Number(w.openingBalance ?? (Number(w.balance || 0) - net - adjustmentTotal(w))) };
   });
   const validId = id => Number.isInteger(id) && id > 0;
-  if (wallets.some(w => !validId(w.id) || !Number.isFinite(w.openingBalance)) ||
+  if (wallets.some(w => !validId(w.id) || !Number.isFinite(w.openingBalance) ||
+        (w.adjustments != null && (!Array.isArray(w.adjustments) ||
+          w.adjustments.some(a => !a || !Number.isSafeInteger(a.delta) || !Number.isFinite(Date.parse(a.date)))))) ||
       data.goals.some(g => !validId(g.id)) ||
       data.transactions.some(t => !validId(t.id) || !wallets.some(w => w.id === t.walletId) ||
         !['income', 'expense', 'transfer'].includes(t.type) ||
@@ -225,13 +248,15 @@ export async function restore(data) {
   if (allocations.some(a => !wallets.some(w => w.id === a.walletId) ||
       !data.goals.some(g => g.id === a.goalId))) throw Error('Invalid allocation in backup.');
   if (data.goals.some(g => g.walletId && !wallets.some(w => w.id === g.walletId))) throw Error('Invalid goal wallet in backup.');
-  await db.transaction('rw', db.wallets, db.transactions, db.goals, db.allocations, db.budgets, async () => {
+  await db.transaction('rw', db.wallets, db.transactions, db.goals, db.allocations, db.budgets, db.settings, async () => {
     for (const table of [db.wallets, db.transactions, db.goals, db.allocations, db.budgets]) await table.clear();
     await db.wallets.bulkAdd(wallets);
     await db.transactions.bulkAdd(data.transactions);
     await db.goals.bulkAdd(data.goals.map(g => ({ ...g, openingSaved: Number(g.openingSaved ?? g.saved ?? 0) })));
     await db.allocations.bulkAdd(allocations);
     await db.budgets.bulkAdd(budgets);
+    await db.settings.put({ key:'alertPreferences', value:data.alertPreferences || {} });
+    await db.settings.put({ key:'alertRead', value:Array.isArray(data.alertRead) ? data.alertRead.slice(-200) : [] });
     for (const w of wallets) await recalculateWallet(w.id);
   });
 }

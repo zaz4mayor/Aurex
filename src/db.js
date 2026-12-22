@@ -1,5 +1,6 @@
 import Dexie from 'dexie';
 import { walletChange } from './balances.js';
+import { adjustmentTotal } from './wallet-sync.js';
 
 export const db = new Dexie('moneyTrackerCozy');
 
@@ -60,6 +61,6 @@ export async function recalculateWallet(walletId) {
   if (!wallet) return;
   const entries = await db.transactions.toArray();
   const delta = entries.reduce((sum, entry) => sum + walletChange(entry, walletId), 0);
-  wallet.balance = Number(wallet.openingBalance ?? wallet.balance ?? 0) + delta;
+  wallet.balance = Number(wallet.openingBalance ?? wallet.balance ?? 0) + delta + adjustmentTotal(wallet);
   await db.wallets.put(wallet);
 }

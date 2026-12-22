@@ -6,8 +6,9 @@ import { safeWalletLink } from './wallet-links.js';
 import { installAurex } from './pwa.js';
 import { liveQuery } from 'dexie';
 import { seed } from './db.js';
-import { readLedger, saveRecord, deleteRecord, addAllocation, backup, restore, saveSavingsPlan, undoSavingsTransfer, resetLedger } from './ledger.js';
-import { pages, categories, escapeHtml as e, money, today, monthNow, button, select, renderPage, entriesList, filteredEntries } from './views.js';
+import { readLedger, saveRecord, deleteRecord, addAllocation, backup, restore, saveSavingsPlan, undoSavingsTransfer, resetLedger, syncWallet, saveAlertSetting } from './ledger.js';
+import { pages, categories, escapeHtml as e, money, today, monthNow, button, select, renderPage, entriesList, filteredEntries, currentAlerts } from './views.js';
+import { defaultAlertPreferences } from './alerts.js';
 import './style.css';
 
 // This object holds the current screen and its filters.
@@ -37,6 +38,7 @@ function render() {
   document.documentElement.classList.toggle('dark', state.dark);
   localStorage.setItem('mt-theme', state.dark ? 'dark' : 'light');
   const dateLabel=new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});
+  const unread=currentAlerts(data).filter(a=>!(data.alertRead || []).includes(a.id)).length;
   const descriptions={
     Overview:'Your financial snapshot at a glance.',
     Wallets:'Manage your balances in one place.',
@@ -44,7 +46,8 @@ function render() {
     'Savings goals':'Track the progress of your savings.',
     Budgets:'Set daily limits and review your monthly plan.',
     Insights:'Explore your income and spending trends.',
-    Settings:'Manage appearance and local data.'
+    Settings:'Manage appearance and local data.',
+    Alerts:'Review reminders from your wallet and budget activity.'
   };
   app.innerHTML = '<div class="app-shell"><aside class="sidebar">'+
     '<div class="brand"><div class="brand-mark">'+icon('brand',25)+'</div><div><b>Aurex</b><span>Personal finance</span></div>'+button('×','menu','','mobile-close')+'</div>'+
@@ -53,7 +56,9 @@ function render() {
     '<div class="profile"><div class="avatar">'+icon('shield',21)+'</div><div><b>Local workspace</b><span>Private on this device</span></div></div></aside>'+
     '<div class="scrim" data-action="menu"></div><main class="main"><header class="topbar">'+
     button(icon('menu'),'menu','','menu-btn')+'<div class="breadcrumb">Workspace <span>/</span> <b>'+state.page+'</b></div>'+
-    '<div class="top-actions"><span class="today">'+dateLabel+'</span>'+button(icon(state.dark?'sun':'moon'),'theme','','icon-btn')+
+    '<div class="top-actions"><span class="today">'+dateLabel+'</span>'+
+    button('<span class="bell-wrap" aria-label="Alerts">'+icon('bell')+(unread?'<i>'+Math.min(unread,99)+'</i>':'')+'</span>','page-Alerts','','icon-btn')+
+    button(icon(state.dark?'sun':'moon'),'theme','','icon-btn')+
     button(icon('plus',17)+' Add entry','new-transactions','','add-btn')+'</div></header><div class="content">'+
     '<div class="welcome"><div><div class="eyebrow">PERSONAL FINANCE</div><h1>'+state.page+
     '</h1><p>'+descriptions[state.page]+'</p></div></div>'+
@@ -62,6 +67,37 @@ function render() {
 
 
 function closeModal() { modal.innerHTML = ''; }
+function showSync(id) {
+  const wallet=data.wallets.find(w=>w.id===id);
+  if (!wallet) return;
+  const history=(wallet.adjustments || []).slice().reverse().slice(0,5);
+  modal.innerHTML='<div class="modal-backdrop"><form class="modal" data-kind="sync" data-id="'+id+'">'+
+    '<div class="modal-head"><h2>Sync '+e(wallet.name)+'</h2>'+button('×','close','','icon-btn')+'</div>'+
+    '<p>Check the balance in your wallet app, then enter it here. This updates your Aurex record only.</p>'+
+    '<p class="modal-note">Tracked balance · '+money(wallet.balance)+'</p>'+
+    field('Actual balance (IDR)','actual','number',wallet.balance,'min="0" step="1" required')+
+    '<p class="modal-note" data-sync-preview>Adjustment · '+money(0)+'</p>'+
+    (history.length?'<div class="allocation-list">'+history.map(a=>'<div><span>'+e(new Date(a.date).toLocaleString())+
+      '</span><b>'+(a.delta>0?'+':'')+money(a.delta)+'</b></div>').join('')+'</div>':'')+
+    '<button class="add-btn submit-btn" type="submit">Save sync</button></form></div>';
+  modal.querySelector('input').focus();
+}
+function showAlertSettings() {
+  const p={...defaultAlertPreferences,...data.alertPreferences};
+  const check=(key,label)=>'<label class="check-setting"><input type="checkbox" name="'+key+'" '+(p[key]?'checked':'')+'> '+label+'</label>';
+  modal.innerHTML='<div class="modal-backdrop"><form class="modal" data-kind="alert-settings">'+
+    '<div class="modal-head"><h2>Smart alerts</h2>'+button('×','close','','icon-btn')+'</div>'+
+    check('budgets','Daily budget warnings (80% and over)')+check('lowBalance','Low spendable wallet balance')+
+    check('savings','Savings milestones and planned transfers')+
+    field('Low balance threshold (IDR)','lowThreshold','number',p.lowThreshold,'min="0" step="1" required')+
+    '<p class="modal-note">Alerts appear inside Aurex while it is open.</p>'+
+    '<button class="add-btn submit-btn" type="submit">Save preferences</button></form></div>';
+}
+async function markAlertsRead(ids) {
+  const read=[...new Set([...(data.alertRead || []),...ids])].slice(-200);
+  await saveAlertSetting('alertRead',read);
+  data.alertRead=read;
+}
 function field(label, name, type, value = '', extra = '') {
   return '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+e(value)+'" '+extra+'></label>';
 }
@@ -190,6 +226,13 @@ document.addEventListener('click', async event => {
     else if (action==='overview-wallet') { state.overviewWallet=target.dataset.id; render(); }
     else if (action.startsWith('page-')) { state.page=action.slice(5); render(); }
     else if (action==='theme') { state.dark=!state.dark; render(); }
+    else if (action==='sync-wallet') showSync(id);
+    else if (action==='alert-settings') showAlertSettings();
+    else if (action==='read-alerts') { await markAlertsRead(currentAlerts(data).map(a=>a.id)); render(); notify('Alerts marked read.'); }
+    else if (action==='open-alert') {
+      const alert=currentAlerts(data).find(a=>a.id===target.dataset.id);
+      if (alert) { await markAlertsRead([alert.id]); state.page=alert.page; closeModal(); render(); }
+    }
     else if (action==='install-pwa') {
       if (!await installAurex()) notify('Use your browser menu to install Aurex or add it to the home screen.');
     }
@@ -244,6 +287,20 @@ document.addEventListener('submit', async event => {
   const submit=form.querySelector('[type="submit"]');
   submit.disabled=true;
   try {
+    if (kind==='sync') {
+      await syncWallet(id,Number(values.actual));
+      closeModal(); notify('Wallet balance synced.');
+      return;
+    }
+    if (kind==='alert-settings') {
+      const lowThreshold=Number(values.lowThreshold);
+      if (!Number.isSafeInteger(lowThreshold) || lowThreshold<0) throw Error('Enter a valid threshold.');
+      await saveAlertSetting('alertPreferences',{
+        budgets:!!values.budgets, lowBalance:!!values.lowBalance, savings:!!values.savings, lowThreshold
+      });
+      closeModal(); notify('Alert preferences saved.');
+      return;
+    }
     if (kind==='reset') {
       await resetLedger(values.confirmation);
       localStorage.removeItem('mt-theme');
@@ -275,6 +332,11 @@ document.addEventListener('submit', async event => {
 
 document.addEventListener('input', event => {
   const el=event.target;
+  if (el.name==='actual' && el.closest('form[data-kind="sync"]')) {
+    const wallet=data.wallets.find(w=>w.id===Number(el.form.dataset.id));
+    const delta=Number(el.value)-Number(wallet?.balance || 0);
+    el.form.querySelector('[data-sync-preview]').textContent='Adjustment · '+(delta>0?'+':'')+money(delta);
+  }
   if (el.name==='confirmation' && el.closest('form[data-kind="reset"]')) {
     el.form.querySelector('[type="submit"]').disabled=el.value!=='RESET';
   }
@@ -333,3 +395,10 @@ async function start() {
   } catch (error) { notify('Could not open the ledger: '+error.message); }
 }
 start();
+// Refresh date-based alerts when the local day changes or the app resumes.
+let alertDay=today();
+function refreshAlertDay() {
+  if (today()!==alertDay) { alertDay=today(); render(); }
+}
+setInterval(refreshAlertDay,60000);
+document.addEventListener('visibilitychange',refreshAlertDay);

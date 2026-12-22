@@ -18,26 +18,7 @@ Aurex helps you track balances, spending, daily budgets and savings in Indonesia
 - **Offline access** — Install the PWA on supported devices after an initial online visit.
 - **Backups** — Export and restore your ledger as JSON.
 
-## Getting started
-
-You need Node.js 22.12 or newer and npm.
-
-```bash
-npm ci
-npm run dev
-```
-
-Open the local address printed in the terminal.
-
-To test the production build and offline features locally
-
-```bash
-npm test
-npm run build
-npm run preview -- --port 4174 --strictPort
-```
-
-Open `http://127.0.0.1:4174`. The service worker is enabled in the production build.
+**Aurex never connected directly to your e-wallet**
 
 ## Install on Android
 

@@ -213,11 +213,25 @@ function balancePanel(d,state,total,available) {
 export function currentAlerts(d) {
   return buildAlerts(d,today(),money,d.alertPreferences);
 }
-function alertList(alerts, read, compact=false) {
+function alertDate(value) {
+  if (!value || !Number.isFinite(Date.parse(value))) return '';
+  return new Date(value).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+function alertList(alerts, read, dates={}, compact=false) {
   const rows=compact?alerts.slice(0,3):alerts;
   return rows.map(a=>'<div class="alert-row '+a.tone+'"><div><b>'+e(a.title)+'</b><span>'+e(a.detail)+
-    '</span></div>'+button(read.includes(a.id)?'Open':'View','open-alert',e(a.id),'outline-btn')+'</div>').join('') ||
+    '</span>'+(dates[a.id]?'<time datetime="'+e(dates[a.id])+'">'+e(alertDate(dates[a.id]))+'</time>':'')+
+    '</div>'+button(read.includes(a.id)?'Open':'View','open-alert',e(a.id),'outline-btn')+'</div>').join('') ||
     empty('No active alerts. Your dashboard will update as your ledger changes.');
+}
+export function alertBanners(alerts, dates) {
+  if (!alerts.length) return '';
+  return '<section class="global-alerts" aria-label="Active notifications">'+alerts.map(a=>
+    '<div class="alert-banner '+a.tone+'"><div><b>'+e(a.title)+'</b><span>'+e(a.detail)+
+    '</span><time datetime="'+e(dates[a.id] || '')+'">'+e(alertDate(dates[a.id]))+'</time></div>'+
+    '<div class="row-actions">'+button('View','open-alert',e(a.id),'outline-btn')+
+    '<button type="button" class="icon-btn" data-action="dismiss-alert" data-id="'+e(a.id)+
+    '" aria-label="Dismiss notification">×</button></div></div>').join('')+'</section>';
 }
 export function renderPage(d, state) {
   const total=sum(d.wallets,'balance'), saved=d.goals.reduce((s,g)=>s+goalSaved(g,d.allocations),0);
@@ -225,10 +239,7 @@ export function renderPage(d, state) {
   const month=statsFor(d.transactions.filter(t=>t.date.slice(0,7)===monthNow()));
   if(state.page==='Overview') {
     const days=Array.from({length:7},(_,i)=>{const date=new Date();date.setDate(date.getDate()-6+i);return {key:today(date),label:date.toLocaleDateString('en',{weekday:'short'})};});
-    const alerts=currentAlerts(d);
     return balancePanel(d,state,total,available)+
-      (alerts.length?'<section class="panel">'+head('SMART ALERTS','Things to check',button('Alert inbox','page-Alerts','','text-btn'))+
-        alertList(alerts,d.alertRead || [],true)+'</section>':'')+
       '<div class="section-label">This month</div><section class="stats-grid">'+
       stat('Income',month.income,'mint')+stat('Spending',month.spending,'peach')+stat('Set aside',saved,'sand')+'</section>'+
       '<section class="middle-grid"><article class="panel">'+head('THE FLOW','Money in & out')+
@@ -243,7 +254,7 @@ export function renderPage(d, state) {
     const alerts=currentAlerts(d), read=d.alertRead || [];
     return '<section class="panel">'+head('SMART ALERTS','Alert inbox',button('Mark all read','read-alerts'))+
       '<p class="budget-description">Alerts update from your local ledger. Manage preferences in Settings.</p>'+
-      alertList(alerts,read)+'</section>';
+      alertList(alerts,read,state.alertDates || {})+'</section>';
   }
   if(state.page==='Transactions') {
     const f=state.filters;

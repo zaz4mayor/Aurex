@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAlerts } from '../src/alerts.js';
+import { buildAlerts, trackAlertDates } from '../src/alerts.js';
 import { adjustmentTotal, makeAdjustment } from '../src/wallet-sync.js';
 import { reportingEntries } from '../src/balances.js';
+
+test('Active alert dates survive renders and reset after an alert clears', () => {
+  const first='2026-12-22T01:00:00Z', later='2026-12-23T01:00:00Z';
+  const dates=trackAlertDates([{id:'a'}],{},first);
+  assert.deepEqual(trackAlertDates([{id:'a'},{id:'b'}],dates,later),{a:first,b:later});
+  const cleared=trackAlertDates([],dates,later);
+  assert.deepEqual(trackAlertDates([{id:'a'}],cleared,later),{a:later});
+});
 
 test('Sync records the difference and keeps corrections separate from spending', () => {
   const wallet={balance:50000,adjustments:[{delta:2000}]};

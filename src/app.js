@@ -7,8 +7,8 @@ import { installAurex } from './pwa.js';
 import { liveQuery } from 'dexie';
 import { seed } from './db.js';
 import { readLedger, saveRecord, deleteRecord, addAllocation, backup, restore, saveSavingsPlan, undoSavingsTransfer, resetLedger, syncWallet, saveAlertSetting } from './ledger.js';
-import { pages, categories, escapeHtml as e, money, today, monthNow, button, select, renderPage, entriesList, filteredEntries, currentAlerts } from './views.js';
-import { defaultAlertPreferences } from './alerts.js';
+import { pages, categories, escapeHtml as e, money, today, monthNow, button, select, renderPage, entriesList, filteredEntries, currentAlerts, alertBanners } from './views.js';
+import { defaultAlertPreferences, trackAlertDates } from './alerts.js';
 import './style.css';
 
 // This object holds the current screen and its filters.
@@ -26,6 +26,12 @@ let data = { wallets:[], transactions:[], goals:[], allocations:[], budgets:[] }
 const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
 let messageTimer;
+const dismissedAlerts=new Set();
+const alertDateKey='aurex-alert-dates';
+function loadAlertDates() {
+  try { return JSON.parse(localStorage.getItem(alertDateKey) || '{}') || {}; }
+  catch { return {}; }
+}
 function notify(text) {
   const box = document.querySelector('#message');
   box.textContent = text;
@@ -38,7 +44,15 @@ function render() {
   document.documentElement.classList.toggle('dark', state.dark);
   localStorage.setItem('mt-theme', state.dark ? 'dark' : 'light');
   const dateLabel=new Date().toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});
-  const unread=currentAlerts(data).filter(a=>!(data.alertRead || []).includes(a.id)).length;
+  const alerts=currentAlerts(data);
+  const previous=loadAlertDates();
+  state.alertDates=trackAlertDates(alerts,previous);
+  if (JSON.stringify(previous)!==JSON.stringify(state.alertDates)) {
+    localStorage.setItem(alertDateKey,JSON.stringify(state.alertDates));
+  }
+  const active=new Set(alerts.map(a=>a.id));
+  for (const id of dismissedAlerts) if (!active.has(id)) dismissedAlerts.delete(id);
+  const unread=alerts.filter(a=>!(data.alertRead || []).includes(a.id)).length;
   const descriptions={
     Overview:'Your financial snapshot at a glance.',
     Wallets:'Manage your balances in one place.',
@@ -62,6 +76,7 @@ function render() {
     button(icon('plus',17)+' Add entry','new-transactions','','add-btn')+'</div></header><div class="content">'+
     '<div class="welcome"><div><div class="eyebrow">PERSONAL FINANCE</div><h1>'+state.page+
     '</h1><p>'+descriptions[state.page]+'</p></div></div>'+
+    alertBanners(alerts.filter(a=>!dismissedAlerts.has(a.id)),state.alertDates)+
     renderPage(data,state)+'</div></main></div>';
 }
 
@@ -228,10 +243,19 @@ document.addEventListener('click', async event => {
     else if (action==='theme') { state.dark=!state.dark; render(); }
     else if (action==='sync-wallet') showSync(id);
     else if (action==='alert-settings') showAlertSettings();
-    else if (action==='read-alerts') { await markAlertsRead(currentAlerts(data).map(a=>a.id)); render(); notify('Alerts marked read.'); }
+    else if (action==='dismiss-alert') { dismissedAlerts.add(target.dataset.id); render(); }
+    else if (action==='read-alerts') {
+      const ids=currentAlerts(data).map(a=>a.id);
+      await markAlertsRead(ids);
+      ids.forEach(id=>dismissedAlerts.add(id));
+      render(); notify('Alerts marked read.');
+    }
     else if (action==='open-alert') {
       const alert=currentAlerts(data).find(a=>a.id===target.dataset.id);
-      if (alert) { await markAlertsRead([alert.id]); state.page=alert.page; closeModal(); render(); }
+      if (alert) {
+        await markAlertsRead([alert.id]); dismissedAlerts.add(alert.id);
+        state.page=alert.page; closeModal(); render();
+      }
     }
     else if (action==='install-pwa') {
       if (!await installAurex()) notify('Use your browser menu to install Aurex or add it to the home screen.');
@@ -304,6 +328,8 @@ document.addEventListener('submit', async event => {
     if (kind==='reset') {
       await resetLedger(values.confirmation);
       localStorage.removeItem('mt-theme');
+      localStorage.removeItem(alertDateKey);
+      dismissedAlerts.clear();
       state.dark=false;
       state.page='Settings';
       state.overviewWallet='all';
@@ -356,7 +382,11 @@ document.addEventListener('change', async event => {
   if (el.id==='import-file' && el.files[0]) {
     const file=el.files[0];
     if (!confirm('Restore this backup? Your current ledger will be replaced.')) { el.value=''; return; }
-    try { await restore(JSON.parse(await file.text())); notify('Backup restored.'); }
+    try {
+      await restore(JSON.parse(await file.text()));
+      localStorage.removeItem(alertDateKey);
+      dismissedAlerts.clear(); render(); notify('Backup restored.');
+    }
     catch (error) { notify(error.message || 'Invalid backup.'); }
     el.value='';
   }

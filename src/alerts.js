@@ -5,6 +5,15 @@ export const defaultAlertPreferences = {
   budgets: true, lowBalance: true, savings: true, lowThreshold: 10000
 };
 
+// Keep the first time each active alert was detected on this device.
+export function trackAlertDates(alerts, previous = {}, now = new Date().toISOString()) {
+  return Object.fromEntries(alerts.map(alert => [
+    alert.id,
+    typeof previous[alert.id] === 'string' && Number.isFinite(Date.parse(previous[alert.id]))
+      ? previous[alert.id] : now
+  ]));
+}
+
 export function buildAlerts(data, day, formatMoney, preferences = {}) {
   const prefs = { ...defaultAlertPreferences, ...preferences };
   const alerts = [];

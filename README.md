@@ -1,43 +1,70 @@
-﻿# Aurex Mobile
+# Aurex
 
-A standalone installable Progressive Web App (PWA) version of Aurex. The website project is in a separate folder.
+**A personal finance tracker for your everyday wallets.**
 
-## Preview on this computer
+[Open Aurex](https://zaz4mayor.github.io/Aurex/) · [Report an issue](https://github.com/zaz4mayor/Aurex/issues)
 
-```powershell
+Aurex helps you track balances, spending, daily budgets and savings in Indonesian rupiah. It works in your browser and can be installed as a Progressive Web App (PWA) on supported devices.
+
+## Features
+
+- **Wallet dashboard** — View combined balances or switch between individual wallets. Customize wallet names, colors and app links.
+- **Transactions** — Record income, expenses and wallet transfers, including transfer fees. Search, filter and export transaction history as CSV.
+- **Manual balance sync** — Enter the balance you see in your wallet app. Aurex records the adjustment separately from income and spending.
+- **Daily budgets** — Set recurring daily limits by category and see monthly totals calculated from those limits.
+- **Savings goals** — Link goals to wallets, plan savings, record transfers and track saved and spendable balances.
+- **Smart alerts** — See budget warnings, low balances, savings milestones and planned transfers. Active alerts appear across pages, with dates and times. Customize them in Settings.
+- **Insights** — Review monthly income, spending and category breakdowns.
+- **Offline access** — Install the PWA on supported devices after an initial online visit.
+- **Backups** — Export and restore your ledger as JSON.
+
+## Getting started
+
+You need Node.js 22.12 or newer and npm.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open the local address printed in the terminal.
+
+To test the production build and offline features locally
+
+```bash
+npm test
 npm run build
 npm run preview -- --port 4174 --strictPort
 ```
 
-Open http://127.0.0.1:4174. Localhost and loopback are secure contexts for service workers. The production preview includes offline caching. The development server does not register the offline worker.
+Open `http://127.0.0.1:4174`. The service worker is enabled in the production build.
 
 ## Install on Android
 
-Host the contents of `dist` on an HTTPS site. Open that address in Chrome on Android and choose **Install app** or **Add to Home screen**. Aurex also offers an install button in Settings where the browser supports it.
+Open [Aurex](https://zaz4mayor.github.io/Aurex/) in Chrome and choose **Install app** or **Add to Home screen**. You can also use the install button in Settings when your browser supports it.
 
 ## GitHub Pages
 
-In the repository settings, open **Pages** and set the deployment source to **GitHub Actions**. The included workflow builds, tests, and deploys Aurex when changes are pushed to `main`. You can also run it from the Actions tab.
+The workflow in `.github/workflows/pages.yml` runs tests, builds Aurex and deploys it when changes are pushed to `main`.
 
-A phone cannot reach this computer's loopback address. A plain HTTP LAN address generally cannot register a service worker. Use an HTTPS host for the full installable experience.
+1. Open the repository's **Settings → Pages**.
+2. Set **Source** to **GitHub Actions**.
+3. Push changes to `main`, or run **Deploy Aurex to GitHub Pages** from the Actions tab.
 
-## Updating
+## Privacy and wallet connections
 
-After editing source files, run `npm run build` and publish the new `dist` folder. The build generates a versioned offline cache. The app needs an initial online visit before it can work offline.
+Your ledger is stored locally in your browser using IndexedDB. Different browsers and devices keep separate copies. Use **Settings → Export backup** and **Import backup** to move your data or keep a copy.
 
-## Data
+Aurex tracks wallet activity manually. It does not sign in to GoPay, ShopeePay or OVO, read their balances automatically, or move real money. Never enter a wallet PIN, password or OTP into Aurex.
 
-Wallets and transactions are stored in the browser or installed app's local storage for that site. Export a JSON backup from the website and import it in the mobile version to transfer your ledger. The two copies do not sync automatically.
+## Technology
 
-## Dependencies
+- JavaScript, HTML and CSS
+- Vite for development and production builds
+- Dexie and IndexedDB for local storage
+- A web app manifest and service worker for PWA installation and offline caching
+- Node.js test runner and GitHub Actions
 
-This folder currently includes a copy of the existing website's required local dependencies because npm could not reach the registry during setup. On another computer, install them with `npm install` if needed. No Android SDK is required.
+## Credits
 
-## Checks
-
-```powershell
-npm test
-npm run build
-```
-
-Created by zaz4mayor and ChatGPT.
+Created by **zaz4mayor** and **ChatGPT**.
